@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Microsoft AI Wordle — GETA XLT Offsite</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #111820;
+    --border: #1e2a36;
+    --text: #e8edf2;
+    --muted: #4a6070;
+    --accent: #0078D4;
+    --accent2: #50c8ff;
+    --correct: #107C10;
+    --present: #FFB900;
+    --absent: #1e2a36;
+    --absent-text: #4a6070;
+    --key-bg: #1a2530;
+    --key-text: #c0cdd8;
+    --radius: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 16px 48px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Background grid texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,120,212,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,120,212,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .everything { position: relative; z-index: 1; width: 100%; max-width: 520px; display: flex; flex-direction: column; align-items: center; }
+
+  /* Header */
+  header {
+    width: 100%;
+    border-bottom: 1px solid var(--border);
+    padding: 20px 0 16px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--accent2);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  h1 span { color: var(--accent); }
+  .tagline {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Round indicator */
+  .round-bar {
+    display: flex;
+    gap: 6px;
+    margin: 14px 0 10px;
+    align-items: center;
+  }
+  .round-pip {
+    width: 28px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    transition: background 0.4s;
+  }
+  .round-pip.done { background: var(--correct); }
+  .round-pip.active { background: var(--accent); }
+  .round-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-left: 8px;
+  }
+
+  /* Rules */
+  .rules-wrap { width: 100%; margin-bottom: 10px; }
+  .rules-toggle {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 9px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    border-radius: var(--radius);
+  }
+  .rules-toggle.open { border-radius: var(--radius) var(--radius) 0 0; }
+  .rules-toggle strong { color: var(--text); }
+  .rules-body {
+    background: #0d1520;
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding: 12px 16px;
+    font-size: 11px;
+    color: #7a9ab0;
+    line-height: 1.8;
+    display: none;
+  }
+  .rules-body.open { display: block; }
+  .rules-body ol { padding-left: 16px; }
+  .rules-body li { margin-bottom: 2px; }
+  .rules-legend { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+  .rules-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+  }
+  .swatch {
+    width: 14px; height: 14px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .swatch.c { background: var(--correct); }
+  .swatch.p { background: var(--present); }
+  .swatch.a { background: #2a3540; border: 1px solid var(--muted); }
+
+  /* Round header */
+  .round-header {
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 6px 0 8px;
+  }
+  .round-number {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .round-hint {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+  .round-hint strong { color: #7ab0d0; }
+
+  /* Grid */
+  .grid {
+    display: grid;
+    gap: 5px;
+    margin-bottom: 12px;
+    width: 100%;
+  }
+  .grid-row {
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+  }
+  .cell {
+    width: var(--cell-size, 52px);
+    height: var(--cell-size, 52px);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-size: var(--cell-font, 20px);
+    font-weight: 800;
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color 0.1s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+  .cell.filled { border-color: #2e4050; }
+  .cell.correct { background: var(--correct); border-color: var(--correct); color: #fff; animation: flipIn 0.35s ease forwards; }
+  .cell.present { background: var(--present); border-color: var(--present); color: #111; animation: flipIn 0.35s ease forwards; }
+  .cell.absent  { background: var(--absent);  border-color: var(--absent);  color: var(--absent-text); animation: flipIn 0.35s ease forwards; }
+  .cell.pop { animation: pop 0.1s ease; }
+
+  /* Message */
+  .message-bar {
+    height: 28px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-align: center;
+    margin-bottom: 8px;
+    font-family: 'DM Mono', monospace;
+    transition: opacity 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .msg-error { color: #ff6b6b; }
+  .msg-success { color: #50e878; }
+  .msg-info { color: var(--accent2); }
+
+  /* Keyboard */
+  .keyboard { width: 100%; display: flex; flex-direction: column; gap: 5px; align-items: center; }
+  .kb-row { display: flex; gap: 4px; justify-content: center; }
+  .key {
+    height: 44px;
+    min-width: 32px;
+    padding: 0 6px;
+    background: var(--key-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--key-text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    user-select: none;
+    letter-spacing: 0.05em;
+  }
+  .key:hover { background: #253545; border-color: #3a5060; }
+  .key.wide { min-width: 52px; font-size: 10px; }
+  .key.correct { background: var(--correct); border-color: var(--correct); color: #fff; }
+  .key.present { background: var(--present); border-color: var(--present); color: #111; }
+  .key.absent  { background: #151e26; border-color: #151e26; color: #2e4050; }
+
+  /* Round complete reveal */
+  .round-complete {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 16px 20px;
+    margin: 8px 0 12px;
+    animation: slideDown 0.4s ease;
+    display: none;
+  }
+  .round-complete.show { display: block; }
+  .rc-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .rc-badge {
+    background: var(--correct);
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 50px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .rc-badge.fail { background: #D13438; }
+  .rc-word {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent2);
+    letter-spacing: 0.05em;
+  }
+  .rc-desc {
+    font-size: 11px;
+    color: #7a9ab0;
+    line-height: 1.6;
+  }
+  .rc-desc strong { color: var(--text); }
+  .next-btn {
+    margin-top: 12px;
+    background: var(--accent);
+    border: none;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 24px;
+    border-radius: 50px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: opacity 0.15s;
+  }
+  .next-btn:hover { opacity: 0.85; }
+
+  /* Final screen */
+  .final-screen {
+    width: 100%;
+    text-align: center;
+    padding: 32px 20px;
+    display: none;
+    animation: slideDown 0.5s ease;
+  }
+  .final-screen.show { display: block; }
+  .final-trophy { font-size: 52px; margin-bottom: 12px; }
+  .final-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .final-score {
+    font-size: 14px;
+    color: var(--accent2);
+    margin-bottom: 24px;
+    letter-spacing: 0.05em;
+  }
+  .final-recap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    margin-bottom: 24px;
+  }
+  .recap-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 12px;
+  }
+  .recap-word {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--accent2);
+    min-width: 90px;
+  }
+  .recap-attempts {
+    color: var(--muted);
+    font-size: 11px;
+    flex: 1;
+  }
+  .recap-dots { display: flex; gap: 3px; }
+  .recap-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--correct); }
+  .recap-dot.miss { background: #D13438; }
+
+  /* Animations */
+  @keyframes flipIn {
+    0% { transform: scaleY(0.5); opacity: 0.5; }
+    100% { transform: scaleY(1); opacity: 1; }
+  }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .shake { animation: shake 0.4s ease; }
+</style>
+</head>
+<body>
+<div class="everything">
+
+  <header>
+    <div class="eyebrow">GETA XLT Offsite</div>
+    <h1>MS<span>AI</span>ORDLE</h1>
+    <div class="tagline">Guess the Microsoft AI product — 6 tries</div>
+  </header>
+
+  <!-- Rules -->
+  <div class="rules-wrap">
+    <button class="rules-toggle open" id="rules-btn" onclick="toggleRules()">
+      <strong>How to Play</strong>
+      <span id="rules-arrow">▲</span>
+    </button>
+    <div class="rules-body open" id="rules-body">
+      <ol>
+        <li>Guess a 7-letter Microsoft AI product name in 6 tries.</li>
+        <li>Type your guess and press <strong style="color:#e8edf2">Enter</strong>.</li>
+        <li>Tiles change color after each guess:</li>
+      </ol>
+      <div class="rules-legend">
+        <span><span class="swatch c"></span> Right letter, right spot</span>
+        <span><span class="swatch p"></span> Right letter, wrong spot</span>
+        <span><span class="swatch a"></span> Not in the word</span>
+      </div>
+      <div style="margin-top:10px;background:#0a1a28;border:1px solid #1e3a50;border-radius:4px;padding:10px 12px;">
+        <div style="color:#50c8ff;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;margin-bottom:4px;">💡 Hint</div>
+        <div style="color:#7a9ab0;font-size:11px;line-height:1.6;">Microsoft's platform where developers <strong style="color:#e8edf2">build, deploy, and govern AI agents</strong> at scale. Lives inside Azure. Think molten metal meets machine learning.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game area -->
+  <div id="game-area" style="width:100%"></div>
+
+  <!-- Final screen -->
+  <div class="final-screen" id="final-screen">
+    <div class="final-trophy" id="final-trophy">🏆</div>
+    <div class="final-title" id="final-title"></div>
+    <div class="final-score" id="final-score"></div>
+    <div style="background:#0d1520;border:1px solid #1e2a36;border-radius:6px;padding:16px 20px;margin:16px 0;text-align:left;">
+      <div style="font-size:10px;letter-spacing:0.2em;color:#50c8ff;text-transform:uppercase;margin-bottom:6px;">The Answer</div>
+      <div style="font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:#50c8ff;margin-bottom:8px;">FOUNDRY</div>
+      <div style="font-size:12px;color:#7a9ab0;line-height:1.7;"><strong style="color:#e8edf2">Azure AI Foundry</strong> — Microsoft's platform for building, deploying, and governing AI agents at scale. It includes Foundry Models for accessing AI, Foundry IQ for knowledge retrieval, and deep integration with Copilot Studio and Agent 365.</div>
+    </div>
+    <button class="next-btn" onclick="location.reload()">Play Again</button>
+  </div>
+
+</div>
+
+<script>
+const WORD = "FOUNDRY";
+const WORD_LEN = 7;
+const MAX_GUESSES = 6;
+
+let currentGuess = [];
+let guesses = [];
+let gameOver = false;
+let keyStates = {};
+let msgTimer = null;
+
+// Set cell sizing for 7-letter word
+document.documentElement.style.setProperty('--cell-size', '46px');
+document.documentElement.style.setProperty('--cell-font', '17px');
+
+function initGame() {
+  renderGameArea();
+}
+
+function renderGameArea() {
+  const area = document.getElementById("game-area");
+  let html = `<div class="grid" id="grid">`;
+  for (let r = 0; r < MAX_GUESSES; r++) {
+    html += `<div class="grid-row" id="row-${r}">`;
+    for (let c = 0; c < WORD_LEN; c++) {
+      let letter = "";
+      let cls = "cell";
+      if (r < guesses.length) {
+        const g = guesses[r];
+        letter = g.word[c] || "";
+        cls += " " + g.result[c];
+      } else if (r === guesses.length && !gameOver) {
+        letter = currentGuess[c] || "";
+        if (letter) cls += " filled";
+      }
+      html += `<div class="${cls}" id="cell-${r}-${c}" style="${r < guesses.length ? `animation-delay:${c*80}ms` : ''}">${letter}</div>`;
+    }
+    html += `</div>`;
+  }
+  html += `</div>`;
+  html += `<div class="message-bar" id="message-bar"></div>`;
+  html += renderKeyboard();
+  area.innerHTML = html;
+}
+
+function renderKeyboard() {
+  const rows = [
+    ["Q","W","E","R","T","Y","U","I","O","P"],
+    ["A","S","D","F","G","H","J","K","L"],
+    ["ENTER","Z","X","C","V","B","N","M","⌫"]
+  ];
+  let html = `<div class="keyboard" id="keyboard">`;
+  rows.forEach(row => {
+    html += `<div class="kb-row">`;
+    row.forEach(k => {
+      const state = keyStates[k] || "";
+      const wide = (k === "ENTER" || k === "⌫") ? " wide" : "";
+      html += `<div class="key${wide}${state?" "+state:""}" onclick="handleKey('${k}')">${k}</div>`;
+    });
+    html += `</div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function handleKey(key) {
+  if (gameOver) return;
+  if (key === "⌫" || key === "Backspace") {
+    if (currentGuess.length > 0) { currentGuess.pop(); updateCurrentRow(); }
+    return;
+  }
+  if (key === "ENTER" || key === "Enter") { submitGuess(); return; }
+  if (/^[A-Z]$/.test(key) && currentGuess.length < WORD_LEN) {
+    currentGuess.push(key);
+    updateCurrentRow();
+    const cell = document.getElementById(`cell-${guesses.length}-${currentGuess.length-1}`);
+    if (cell) { cell.classList.add("pop"); setTimeout(() => cell.classList.remove("pop"), 150); }
+  }
+}
+
+function updateCurrentRow() {
+  const r = guesses.length;
+  for (let c = 0; c < WORD_LEN; c++) {
+    const cell = document.getElementById(`cell-${r}-${c}`);
+    if (!cell) continue;
+    const letter = currentGuess[c] || "";
+    cell.textContent = letter;
+    cell.className = "cell" + (letter ? " filled" : "");
+  }
+}
+
+function submitGuess() {
+  if (currentGuess.length !== WORD_LEN) {
+    showMessage(`Need ${WORD_LEN} letters`, "error");
+    shakeRow(guesses.length);
+    return;
+  }
+  const guessStr = currentGuess.join("");
+  const result = scoreGuess(guessStr, WORD);
+  guesses.push({ word: guessStr, result });
+
+  result.forEach((res, i) => {
+    const letter = guessStr[i];
+    const cur = keyStates[letter];
+    if (cur === "correct") return;
+    if (res === "correct") keyStates[letter] = "correct";
+    else if (res === "present" && cur !== "correct") keyStates[letter] = "present";
+    else if (!cur) keyStates[letter] = "absent";
+  });
+
+  const r = guesses.length - 1;
+  result.forEach((res, c) => {
+    setTimeout(() => {
+      const cell = document.getElementById(`cell-${r}-${c}`);
+      if (cell) { cell.className = `cell ${res}`; cell.textContent = guessStr[c]; }
+    }, c * 80);
+  });
+
+  setTimeout(() => updateKeyboard(), WORD_LEN * 80 + 100);
+
+  const won = result.every(r => r === "correct");
+  const lost = guesses.length >= MAX_GUESSES && !won;
+  currentGuess = [];
+
+  if (won || lost) {
+    gameOver = true;
+    setTimeout(() => showFinal(won), WORD_LEN * 80 + 400);
+  }
+}
+
+function updateKeyboard() {
+  document.querySelectorAll(".key").forEach(el => {
+    const k = el.textContent;
+    const state = keyStates[k];
+    if (state) {
+      el.className = el.className.replace(/ ?(correct|present|absent)/g, "") + " " + state;
+    }
+  });
+}
+
+function scoreGuess(guess, answer) {
+  const result = Array(answer.length).fill("absent");
+  const ansArr = answer.split("");
+  const used = Array(answer.length).fill(false);
+  guess.split("").forEach((l, i) => {
+    if (l === ansArr[i]) { result[i] = "correct"; used[i] = true; }
+  });
+  guess.split("").forEach((l, i) => {
+    if (result[i] === "correct") return;
+    const j = ansArr.findIndex((a, idx) => a === l && !used[idx]);
+    if (j !== -1) { result[i] = "present"; used[j] = true; }
+  });
+  return result;
+}
+
+function showFinal(won) {
+  const fs = document.getElementById("final-screen");
+  document.getElementById("final-trophy").textContent = won ? (guesses.length <= 3 ? "🏆" : "🎯") : "💪";
+  document.getElementById("final-title").textContent = won
+    ? (guesses.length === 1 ? "First try?! Legend." : guesses.length <= 3 ? "Azure Expert!" : "Got it!")
+    : "So close — it was FOUNDRY!";
+  document.getElementById("final-score").textContent = won
+    ? `Solved in ${guesses.length} guess${guesses.length > 1 ? "es" : ""}`
+    : "Better luck next time!";
+  fs.classList.add("show");
+  document.getElementById("game-area").style.display = "none";
+}
+
+function showMessage(text, type="info") {
+  const el = document.getElementById("message-bar");
+  if (!el) return;
+  el.textContent = text;
+  el.className = `message-bar msg-${type}`;
+  if (msgTimer) clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { if(el) el.textContent = ""; }, 1800);
+}
+
+function shakeRow(r) {
+  const row = document.getElementById(`row-${r}`);
+  if (!row) return;
+  row.classList.add("shake");
+  setTimeout(() => row.classList.remove("shake"), 400);
+}
+
+function toggleRules() {
+  const body = document.getElementById("rules-body");
+  const btn = document.getElementById("rules-btn");
+  const arrow = document.getElementById("rules-arrow");
+  const open = body.classList.toggle("open");
+  btn.classList.toggle("open", open);
+  arrow.textContent = open ? "▲" : "▼";
+}
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Enter") { handleKey("Enter"); return; }
+  if (e.key === "Backspace") { handleKey("Backspace"); return; }
+  const l = e.key.toUpperCase();
+  if (/^[A-Z]$/.test(l)) handleKey(l);
+});
+
+initGame();
+</script>
+</body>
+</html>
